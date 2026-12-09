@@ -86,4 +86,20 @@ mod test {
             HashSet::from([uuid1, uuid2])
         );
     }
+
+    #[test]
+    fn depmap_preserves_order_and_duplicates() {
+        let [a, b, c, missing] = std::array::from_fn(|_| Uuid::new_v4());
+        let mut map = DependencyMap::new();
+
+        for (source, target) in [(a, c), (b, c), (a, b), (a, c), (a, a), (c, a)] {
+            map.add_dependency(source, target);
+        }
+
+        assert_eq!(map.dependencies(a).collect::<Vec<_>>(), [c, b, c, a]);
+        assert_eq!(map.dependents(c).collect::<Vec<_>>(), [a, b, a]);
+        assert_eq!(map.dependents(a).collect::<Vec<_>>(), [a, c]);
+        assert!(map.dependencies(missing).next().is_none());
+        assert!(map.dependents(missing).next().is_none());
+    }
 }

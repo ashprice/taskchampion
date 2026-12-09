@@ -7,18 +7,14 @@ use uuid::Uuid;
 /// typically calculated once and re-used.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct DependencyMap {
-    /// Edges of the dependency graph.  If (a, b) is in this array, then task a depends on task b.
-    edges: Vec<(Uuid, Uuid)>,
-    // Indexes edges by their positions.
-    dependencies: HashMap<Uuid, Vec<usize>>,
-    dependents: HashMap<Uuid, Vec<usize>>,
+    dependencies: HashMap<Uuid, Vec<Uuid>>,
+    dependents: HashMap<Uuid, Vec<Uuid>>,
 }
 
 impl DependencyMap {
     /// Create a new, empty DependencyMap.
     pub(super) fn new() -> Self {
         Self {
-            edges: Vec::new(),
             dependencies: HashMap::new(),
             dependents: HashMap::new(),
         }
@@ -26,27 +22,24 @@ impl DependencyMap {
 
     /// Add a dependency of a on b.
     pub(super) fn add_dependency(&mut self, a: Uuid, b: Uuid) {
-        let index = self.edges.len();
-        self.edges.push((a, b));
-        self.dependencies.entry(a).or_default().push(index);
-        self.dependents.entry(b).or_default().push(index);
+        self.dependencies.entry(a).or_default().push(b);
+        self.dependents.entry(b).or_default().push(a);
     }
 
     /// Return an iterator of Uuids on which task `deps_of` depends.  This is equivalent to
     /// `task.get_dependencies()`.
     pub fn dependencies(&self, dep_of: Uuid) -> impl Iterator<Item = Uuid> + '_ {
-        let indices = self
-            .dependencies
+        self.dependencies
             .get(&dep_of)
-            .map_or(&[][..], Vec::as_slice);
-        indices.iter().map(|&index| self.edges[index].1)
+            .into_iter()
+            .flatten()
+            .copied()
     }
 
     /// Return an iterator of Uuids of tasks that depend on `dep_on`
     /// `task.get_dependencies()`.
     pub fn dependents(&self, dep_on: Uuid) -> impl Iterator<Item = Uuid> + '_ {
-        let indices = self.dependents.get(&dep_on).map_or(&[][..], Vec::as_slice);
-        indices.iter().map(|&index| self.edges[index].0)
+        self.dependents.get(&dep_on).into_iter().flatten().copied()
     }
 }
 
